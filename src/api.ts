@@ -14,10 +14,68 @@
 
 import type { Equipment } from "./types";
 
-export async function getItems(): Promise<Equipment[]> {
-    const res = await fetch("/api/items");
-    if(res.ok){
-        return res.json();
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body: unknown = await res.json();
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+    ) {
+      return body.message;
     }
-    throw new Error('โหลดไม่สำเร็จ (${res.status})');
+  } catch {
+    // เนื้อหาไม่ใช่ JSON เช่น ตอน proxy ตอบ 502
+  }
+  return fallback;
+}
+
+export async function getItems(): Promise<Equipment[]> {
+  const res = await fetch("/api/items");
+  if (!res.ok) {
+    throw new Error(`โหลดไม่สำเร็จ (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function addRequest(name: string): Promise<Equipment> {
+  const res = await fetch("/api/items", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `เพิ่มไม่สำเร็จ (${res.status})`));
+  }
+  return res.json();
+}
+
+export async function borrowRequest(id: number, userId: string): Promise<void> {
+  const res = await fetch(`/api/items/${id}/borrow`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `ยืมไม่สำเร็จ (${res.status})`));
+  }
+}
+
+export async function returnRequest(id: number): Promise<void> {
+  const res = await fetch(`/api/items/${id}/return`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `คืนไม่สำเร็จ (${res.status})`));
+  }
+}
+
+export async function removeRequest(id: number): Promise<void> {
+  const res = await fetch(`/api/items/${id}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `ลบไม่สำเร็จ (${res.status})`));
+  }
 }
